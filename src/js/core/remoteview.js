@@ -144,8 +144,8 @@ export function createRemoteView(deps) {
     }
     if (list.wsl.length) {
       const g = doc.createElement('optgroup');
-      g.label = 'WSL';
-      for (const d of list.wsl) g.appendChild(opt(wslDest(d), `WSL: ${d}`));
+      g.label = 'WSL（この PC）';
+      for (const d of list.wsl) g.appendChild(opt(wslDest(d), `WSL（${d}）`));
       destEl.appendChild(g);
     }
     destEl.appendChild(opt(OTHER_DEST, '別のホストを入力…'));

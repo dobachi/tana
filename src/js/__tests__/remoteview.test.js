@@ -61,12 +61,12 @@ describe('remoteview: 画面の構成（Fude と同じ「開く／接続中」�
     view.open();
     await flush();
     const groups = $$('.remote-dest optgroup').map((g) => g.label);
-    expect(groups).toEqual(['ssh ホスト', 'WSL']);
+    expect(groups).toEqual(['ssh ホスト', 'WSL（この PC）']);
     const opts = $$('.remote-dest option').map((o) => [o.value, o.textContent]);
     expect(opts).toEqual([
       ['ssh:k16', 'k16'],
       ['ssh:cfg1', 'cfg1'],
-      ['wsl:Ubuntu', 'WSL: Ubuntu'],
+      ['wsl:Ubuntu', 'WSL（Ubuntu）'],
       ['other', '別のホストを入力…'],
     ]);
   });
