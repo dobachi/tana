@@ -72,7 +72,7 @@ describe('buildFileMenuItems', () => {
     const remote = vi.fn();
     const items = buildFileMenuItems({ hasEntry: true }, { openApp, remote });
     expect(byLabel(items, '既定のアプリで開く').action).toBe(openApp);
-    expect(byLabel(items, 'リモート接続…（SSH / SFTP）').action).toBe(remote);
+    expect(byLabel(items, 'リモート接続…').action).toBe(remote);
   });
 });
 

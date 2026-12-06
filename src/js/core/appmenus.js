@@ -60,7 +60,7 @@ export function buildFileMenuItems(state, a = {}) {
     { label: '新しいタブ', shortcut: 'Ctrl+T', action: a.newTab },
     { label: 'タブを閉じる', shortcut: 'Ctrl+W', action: a.closeTab },
     { separator: true },
-    { label: 'リモート接続…（SSH / SFTP）', shortcut: 'Ctrl+Shift+X', action: a.remote },
+    { label: 'リモート接続…', shortcut: 'Ctrl+Shift+X', action: a.remote },
     { label: 'ワークスペース…', action: a.workspaces },
     { label: 'お気に入りに現在地を追加', shortcut: 'Ctrl+D', action: a.addFavorite },
     { separator: true },

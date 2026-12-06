@@ -120,6 +120,11 @@ export async function wslInfo() {
   return invoke('wsl_info');
 }
 
+/** WSL ディストロのホーム（`/home/you`）を返す (wsl_home コマンド, Windows のみ)。 */
+export async function wslHome(distro) {
+  return invoke('wsl_home', { distro });
+}
+
 /** Linux パスに対応する Windows パスを返す (windows_path コマンド)。 */
 export async function windowsPath(path) {
   return invoke('windows_path', { path });

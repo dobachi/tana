@@ -51,9 +51,12 @@ export const SHORTCUTS = [
     ],
   },
   {
-    section: 'リモート（SSH / SFTP）',
+    section: 'リモート（SSH / SFTP・WSL）',
     items: [
-      ['Ctrl + Shift + X / o → s', 'リモート接続の画面を開く'],
+      [
+        'Ctrl + Shift + X / o → s',
+        'リモート接続の画面を開く（ssh ホスト・WSL のフォルダを開く／接続の一覧と切断）',
+      ],
       [
         'ssh://接続先/パス',
         'Ctrl + L の欄で直接移動（接続先:/パス、sftp:// も可。ファイルなら親を開いてカーソル）',

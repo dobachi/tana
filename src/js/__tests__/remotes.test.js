@@ -8,6 +8,16 @@ import {
   storeRemotes,
   STORAGE_KEY,
   MAX_RECENT,
+  parseDest,
+  sshDest,
+  wslDest,
+  OTHER_DEST,
+  destinationList,
+  destinationHint,
+  wslUncPath,
+  wslNeedsHome,
+  lastPathText,
+  wslDistroOf,
 } from '../core/remotes.js';
 
 describe('createRemotes', () => {
@@ -206,5 +216,114 @@ describe('load/store', () => {
     };
     expect(loadStoredRemotes(bad)).toEqual({});
     expect(() => storeRemotes({}, bad)).not.toThrow();
+  });
+});
+
+describe('接続先の値', () => {
+  it('ssh / wsl / other を読み分ける', () => {
+    expect(parseDest(sshDest('me@k16'))).toEqual({ kind: 'ssh', host: 'me@k16' });
+    expect(parseDest(wslDest('Ubuntu'))).toEqual({ kind: 'wsl', distro: 'Ubuntu' });
+    expect(parseDest(OTHER_DEST, '  box ')).toEqual({ kind: 'other', host: 'box' });
+    expect(parseDest(undefined)).toEqual({ kind: 'other', host: '' });
+  });
+});
+
+describe('destinationList', () => {
+  it('ssh は 指定 → 最近 → 接続中 → config の順で重複なし、WSL は別に並ぶ', () => {
+    const r = destinationList({
+      recent: ['a', 'b'],
+      connected: ['b', 'c'],
+      configured: ['c', 'd'],
+      wsl: ['Ubuntu', ' Ubuntu ', '', 'Debian'],
+      extra: ['x', 'a', '-bad'],
+    });
+    expect(r.ssh.map((c) => `${c.host}:${c.source}`)).toEqual([
+      'x:extra',
+      'a:recent',
+      'b:recent',
+      'c:connected',
+      'd:config',
+    ]);
+    expect(r.wsl).toEqual(['Ubuntu', 'Debian']);
+  });
+
+  it('何も無ければ空', () => {
+    expect(destinationList()).toEqual({ ssh: [], wsl: [] });
+  });
+});
+
+describe('destinationHint', () => {
+  it('ssh（と打ったホスト）は鍵認証の前提を、そのホスト名で言う', () => {
+    expect(destinationHint({ kind: 'ssh', host: 'k16' })).toContain(
+      'パスワード入力なしで ssh k16 できること',
+    );
+    expect(destinationHint({ kind: 'other', host: 'me@box' })).toContain('ssh me@box');
+  });
+  it('WSL は ssh を使わないことを言う', () => {
+    const t = destinationHint({ kind: 'wsl', distro: 'Ubuntu' });
+    expect(t).toContain('WSL（Ubuntu）');
+    expect(t).toContain('\\\\wsl$');
+    expect(t).toContain('ssh は使いません');
+  });
+  it('ホスト未入力なら入力を促す', () => {
+    expect(destinationHint({ kind: 'other', host: '' })).toContain('user@host');
+    expect(destinationHint(null)).toContain('~/.ssh/config');
+  });
+});
+
+describe('wslUncPath', () => {
+  const home = '/home/me';
+  it.each([
+    ['', '//wsl$/U/home/me'],
+    ['~', '//wsl$/U/home/me'],
+    ['~/', '//wsl$/U/home/me'],
+    ['~/work/a', '//wsl$/U/home/me/work/a'],
+    ['work', '//wsl$/U/home/me/work'],
+    ['/etc/', '//wsl$/U/etc'],
+    ['/', '//wsl$/U'],
+    ['/a/./b/../c', '//wsl$/U/a/c'],
+    ['~/../../..', '//wsl$/U'],
+  ])('%s → %s', (path, want) => {
+    expect(wslUncPath('U', path, home)).toBe(want);
+  });
+  it('ホームが要るのに無ければ null、ディストロが空なら null', () => {
+    expect(wslUncPath('U', '~/x', '')).toBeNull();
+    expect(wslUncPath('U', '/x', '')).toBe('//wsl$/U/x');
+    expect(wslUncPath('', '/x', home)).toBeNull();
+  });
+  it('wslNeedsHome は絶対パス以外', () => {
+    expect(wslNeedsHome('')).toBe(true);
+    expect(wslNeedsHome('~/x')).toBe(true);
+    expect(wslNeedsHome('x')).toBe(true);
+    expect(wslNeedsHome(' /x')).toBe(false);
+  });
+});
+
+describe('wslDistroOf', () => {
+  it.each([
+    ['//wsl$/Ubuntu/home/me', { distro: 'Ubuntu', path: '/home/me' }],
+    ['//wsl$/Ubuntu', { distro: 'Ubuntu', path: '/' }],
+    ['//wsl$/Ubuntu/', { distro: 'Ubuntu', path: '/' }],
+    ['\\\\wsl.localhost\\Debian\\srv\\x\\', { distro: 'Debian', path: '/srv/x' }],
+    ['//WSL$/U/a', { distro: 'U', path: '/a' }],
+  ])('%s', (dir, want) => {
+    expect(wslDistroOf(dir)).toEqual(want);
+  });
+  it('WSL でなければ null', () => {
+    expect(wslDistroOf('C:/Users')).toBeNull();
+    expect(wslDistroOf('//server/share')).toBeNull();
+    expect(wslDistroOf('sftp://k16/x')).toBeNull();
+    expect(wslDistroOf(null)).toBeNull();
+  });
+});
+
+describe('lastPathText', () => {
+  it('保存した URI をパス欄の形に戻す', () => {
+    expect(lastPathText('sftp://k16/home/me/x')).toBe('/home/me/x');
+    expect(lastPathText('sftp://k16/~/x')).toBe('~/x');
+    expect(lastPathText('sftp://k16/~')).toBe('~');
+    expect(lastPathText('sftp://k16')).toBe('');
+    expect(lastPathText('')).toBe('');
+    expect(lastPathText('/plain')).toBe('/plain');
   });
 });

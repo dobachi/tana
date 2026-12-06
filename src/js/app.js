@@ -137,7 +137,13 @@ import {
   unknownHostKeyHost,
   hostKeyConfirmMessage,
 } from './core/remotepath.js';
-import { createRemotes, loadStoredRemotes, storeRemotes, targetUri } from './core/remotes.js';
+import {
+  createRemotes,
+  loadStoredRemotes,
+  storeRemotes,
+  targetUri,
+  wslDistroOf,
+} from './core/remotes.js';
 import { parseRemoteSpec, prefillFromClipboard } from './core/remotespec.js';
 import { createStorageSync, startupPlan } from './core/windowsync.js';
 import { createRemoteView } from './core/remoteview.js';
@@ -177,6 +183,7 @@ import {
   remoteTrustHost,
   remoteHosts,
   remoteResolve,
+  wslHome,
   remoteFetch,
   wslInfo,
   windowsPath,
@@ -743,6 +750,20 @@ const remoteView = createRemoteView({
     focusActivePane();
     updateStatus();
   },
+  // WSL（Windows のみ）は「場所」と同じ //wsl$/<distro> を手元のパスとして開く
+  getWslDistros: async () =>
+    (await listPlaces()).filter((p) => p.kind === 'wsl').map((p) => p.name),
+  wslHome: (distro) => wslHome(distro),
+  // パス補完用の一覧。`~` を含む URI は接続後に絶対パスへ解いてから取る
+  listDir: async (location) =>
+    listDir(needsResolve(location) ? await remoteResolve(location) : location),
+  onOpenLocal: async (path) => {
+    const fp = activeFilePane();
+    if (!fp) return;
+    await fp.load(path);
+    focusActivePane();
+    updateStatus();
+  },
   onDisconnect: async (host) => {
     await remoteDisconnect(host);
     // 切断した接続先を表示しているペインは手元へ戻す（自動更新で張り直さないため）
@@ -776,11 +797,19 @@ async function withHostKeyConsent(run) {
   }
 }
 
-/** リモート接続画面を開く。アクティブペインがリモートなら、その接続先と場所で始める。 */
+/**
+ * リモート接続画面を開く。アクティブペインがリモート（または WSL の //wsl$）なら、
+ * その接続先と場所で始める。
+ */
 function openRemoteView() {
   const dir = activeFilePane()?.getCurrentDir();
   const host = remoteHost(dir);
-  remoteView.open(host ? { host, path: remoteLabel(dir).slice(host.length + 1) } : {});
+  if (host) {
+    remoteView.open({ host, path: remoteLabel(dir).slice(host.length + 1) });
+    return;
+  }
+  const w = wslDistroOf(dir);
+  remoteView.open(w ? { wsl: w.distro, path: w.path } : {});
 }
 
 /** ペインがリモートを表示しているかを見た目に反映する（接続先の色・閲覧のみの印）。 */

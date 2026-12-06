@@ -240,6 +240,64 @@ fn wsl_places() -> Vec<Place> {
     Vec::new()
 }
 
+/// wsl.exe の `-d` に渡してよいディストロ名か（純粋）。英数字と `._-` だけ。
+/// 空・先頭 `-`（オプションと誤読される）・長すぎる名前は断る。
+pub fn valid_distro_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && !name.starts_with('-')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+/// `printf %s "$HOME"` の出力からホームを取り出す（純粋）。
+/// wsl.exe が混ぜる改行・NUL を落とし、`/` で始まる 1 行だけを受ける。
+#[cfg(any(windows, test))]
+pub fn parse_wsl_home(raw: &[u8]) -> Option<String> {
+    let text: String = String::from_utf8_lossy(raw)
+        .chars()
+        .filter(|c| *c != '\0')
+        .collect();
+    let home = text.trim();
+    (home.starts_with('/') && !home.contains('\n')).then(|| home.to_string())
+}
+
+/// WSL ディストロのホーム（`/home/you`）を返す Tauri コマンド（Windows のみ）。
+///
+/// リモート接続画面で WSL を選んだとき、空欄・`~`・`~/x` を `\\wsl$\<distro>\…`
+/// の絶対パスに直すのに使う。止まっているディストロはここで起動する（WSL を接続先に選んだ後なので可）。
+#[tauri::command(async)]
+pub fn wsl_home(distro: String) -> Result<String, String> {
+    let distro = distro.trim().to_string();
+    if !valid_distro_name(&distro) {
+        return Err(format!(
+            "WSL のディストリビューション名が不正です: {distro}"
+        ));
+    }
+    run_wsl_home(&distro)
+}
+
+#[cfg(windows)]
+fn run_wsl_home(distro: &str) -> Result<String, String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let out = std::process::Command::new("wsl.exe")
+        .args(["-d", distro, "-e", "sh", "-c", "printf %s \"$HOME\""])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("wsl.exe を起動できません: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("WSL（{distro}）を起動できませんでした"));
+    }
+    parse_wsl_home(&out.stdout).ok_or_else(|| format!("WSL（{distro}）のホームが分かりません"))
+}
+
+#[cfg(not(windows))]
+fn run_wsl_home(_distro: &str) -> Result<String, String> {
+    Err("WSL は Windows 版でのみ開けます".into())
+}
+
 /// 「場所」一覧を返す Tauri コマンド。ドライブ/ボリュームを先に、続けて
 /// 標準フォルダを並べる（別ドライブへ切り替える導線を上位に置く）。
 #[tauri::command]
@@ -311,6 +369,34 @@ mod tests {
         let names: Vec<_> = got.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(names, vec!["Debian", "Ubuntu"]); // 名前順・ファイルは除外
         assert!(got.iter().all(|p| p.kind == "wsl"));
+    }
+
+    #[test]
+    fn valid_distro_name_accepts_plain_names_only() {
+        assert!(valid_distro_name("Ubuntu"));
+        assert!(valid_distro_name("Ubuntu-22.04"));
+        assert!(valid_distro_name("my_distro"));
+        assert!(!valid_distro_name(""));
+        assert!(!valid_distro_name("-d"));
+        assert!(!valid_distro_name("a b"));
+        assert!(!valid_distro_name("a;rm"));
+        assert!(!valid_distro_name("a/b"));
+        assert!(!valid_distro_name(&"x".repeat(65)));
+    }
+
+    #[test]
+    fn parse_wsl_home_takes_one_absolute_line() {
+        assert_eq!(parse_wsl_home(b"/home/me"), Some("/home/me".into()));
+        assert_eq!(parse_wsl_home(b"/root\r\n"), Some("/root".into()));
+        assert_eq!(parse_wsl_home(b"/home/me\0"), Some("/home/me".into()));
+        assert_eq!(parse_wsl_home(b""), None);
+        assert_eq!(parse_wsl_home(b"home"), None);
+        assert_eq!(parse_wsl_home(b"/a\n/b"), None);
+    }
+
+    #[test]
+    fn wsl_home_refuses_bad_names_before_running_anything() {
+        assert!(wsl_home("-oX".into()).unwrap_err().contains("不正"));
     }
 
     fn distro(id: &str, name: &str) -> WslDistro {

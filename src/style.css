@@ -1849,10 +1849,28 @@ body[data-mode='operation'] .mode-indicator {
   font-size: 0.9em;
   color: var(--fg-dim);
 }
+.remote-lead {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--fg-dim);
+}
+.remote-field {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.remote-field-label {
+  font-size: 0.9em;
+  color: var(--fg-dim);
+}
+.remote-dest-row,
 .remote-form {
   display: flex;
   gap: 8px;
+  min-width: 0;
 }
+.remote-dest,
 .remote-host-input,
 .remote-path-input {
   font: inherit;
@@ -1863,13 +1881,66 @@ body[data-mode='operation'] .mode-indicator {
   border-radius: 6px;
   min-width: 0;
 }
-.remote-host-input {
+.remote-dest {
   flex: 2;
 }
-.remote-path-input {
+.remote-host-input {
   flex: 3;
+}
+.remote-path-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.remote-path-input {
+  flex: 1;
   font-family: var(--mono);
 }
+.remote-suggest {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 2px 0 0;
+  padding: 2px 0;
+  list-style: none;
+  max-height: 14em;
+  overflow: auto;
+  background: var(--bg-pane);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+.remote-suggest li {
+  padding: 3px 10px;
+  cursor: pointer;
+  /* 長いパスは切らずに折り返す */
+  overflow-wrap: anywhere;
+}
+.remote-suggest li.active,
+.remote-suggest li:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.remote-suggest-dir {
+  color: var(--fg-dim);
+}
+.remote-suggest-name {
+  font-weight: bold;
+}
+.remote-dest-hint,
+.remote-key-hint {
+  margin: 0;
+  font-size: 0.8em;
+  color: var(--fg-dim);
+}
+.remote-dest-hint {
+  color: var(--fg);
+}
+.remote-dest:focus,
 .remote-host-input:focus,
 .remote-path-input:focus {
   outline: none;
@@ -1919,17 +1990,23 @@ body[data-mode='operation'] .mode-indicator {
   padding: 5px 6px;
 }
 .remote-host {
-  flex: 1;
+  flex: 0 1 auto;
+  max-width: 30%;
   font-family: var(--mono);
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.remote-session-path {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  color: var(--fg-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .remote-list .placeholder {
   padding: 6px;
-  color: var(--fg-dim);
-}
-.remote-note {
-  margin: 4px 0 0;
-  font-size: 0.8em;
   color: var(--fg-dim);
 }

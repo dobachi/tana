@@ -619,6 +619,7 @@ pub fn run() {
             app_version,
             dir_signature,
             places::list_places,
+            places::wsl_home,
             search::search_dir,
             search::cancel_search,
             updater_env::update_env,
